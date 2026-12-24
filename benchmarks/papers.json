@@ -1,0 +1,152 @@
+[
+  {
+    "label": "flawed_thz_lu_symmetry_2018",
+    "expected_flagged": true,
+    "expected_rules": ["SIM-001", "MAT-001", "MAT-002"],
+    "paper": {
+      "paper_id": "10.3390/sym10070293",
+      "doi": "10.3390/sym10070293",
+      "title": "Ultrathin Terahertz Dual-Band Perfect Metamaterial Absorber Using Asymmetric Double-Split Rings Resonator",
+      "authors": ["Taiguo Lu", "Dawei Zhang", "Peizhen Qiu"],
+      "year": 2018,
+      "journal": "Symmetry",
+      "publisher": "MDPI",
+      "url": "https://doi.org/10.3390/sym10070293",
+      "band_hint": "terahertz",
+      "has_existing_comment": true,
+      "existing_comment_dois": ["10.3390/sym16040445"],
+      "source": "benchmark"
+    },
+    "full_text": "Ultrathin Terahertz Dual-Band Perfect Metamaterial Absorber Using Asymmetric Double-Split Rings Resonator. We propose a single-layer dual-band perfect metamaterial absorber at terahertz frequencies based on an asymmetric double-split ring resonator. The unit cell has periodicity Px = Py = 40 um on a lossless FR-4 substrate with thickness t1 = 7 um and copper thickness of 0.036 um. Numerical simulation in CST Microwave Studio shows two resonance peaks at 4.48 THz and 4.76 THz with absorptivity of 98.6% and 98.5%, respectively. The absorption is calculated as A(w) = 1 - |S11|^2 - |S21|^2 where transmission is zero due to the ground plane."
+  },
+  {
+    "label": "flawed_mw_zhou_wrcm",
+    "expected_flagged": true,
+    "expected_rules": ["SIM-001", "SIM-003"],
+    "paper": {
+      "paper_id": "benchmark:zhou_radar_absorber",
+      "title": "An ultrathin and broadband radar absorber using metamaterials",
+      "authors": ["Zhou et al."],
+      "year": 2019,
+      "journal": "Waves in Random and Complex Media",
+      "publisher": "Taylor & Francis",
+      "band_hint": "microwave",
+      "has_existing_comment": true,
+      "existing_comment_dois": ["10.1080/17455030.2020.1869350"],
+      "source": "benchmark"
+    },
+    "full_text": "An ultrathin and broadband radar absorber using metamaterials. A single-layer broadband microwave metamaterial absorber based on double L-shaped asymmetric structures is numerically simulated in CST. The unit cell period is p = 8 mm on an FR-4 dielectric substrate with thickness h = 1.6 mm (relative permittivity 4.3, loss tangent 0.025) and copper ground plane thickness of 0.035 mm. Simulation results demonstrate more than 90% absorption from 11.07 to 23.36 GHz. Absorptivity is computed by A(w) = 1 - |S11|^2."
+  },
+  {
+    "label": "flawed_thz_lu_materials_2018",
+    "expected_flagged": true,
+    "expected_rules": ["SIM-001", "MAT-001", "MAT-002"],
+    "paper": {
+      "paper_id": "10.3390/ma11112193",
+      "doi": "10.3390/ma11112193",
+      "title": "Dual-Band Perfect Metamaterial Absorber Based on an Asymmetric H-Shaped Structure for Terahertz Waves",
+      "authors": ["Taiguo Lu", "Dawei Zhang"],
+      "year": 2018,
+      "journal": "Materials",
+      "publisher": "MDPI",
+      "url": "https://doi.org/10.3390/ma11112193",
+      "band_hint": "terahertz",
+      "has_existing_comment": true,
+      "existing_comment_dois": ["10.3390/ma12233914"],
+      "source": "benchmark"
+    },
+    "full_text": "Dual-Band Perfect Metamaterial Absorber Based on an Asymmetric H-Shaped Structure for Terahertz Waves. We design a single-layer asymmetric H-shaped terahertz absorber on a loss-free FR-4 substrate with periodicity Px = Py = 40 um and substrate thickness of 6 um. Numerical simulation gives 99.95% and 99.91% absorption at 4.73 THz and 5.0 THz using A(w) = 1 - |S11|^2."
+  },
+  {
+    "label": "flawed_mw_rozanov_violation",
+    "expected_flagged": true,
+    "expected_rules": ["PHYS-001"],
+    "paper": {
+      "paper_id": "benchmark:rozanov_violation_mw",
+      "title": "Ultra-Thin 1.0 mm Non-Magnetic Metasurface Absorber Covering 4 to 18 GHz",
+      "authors": ["Synthetic Violation Case"],
+      "year": 2025,
+      "journal": "Synthetic Benchmark",
+      "band_hint": "microwave",
+      "source": "benchmark"
+    },
+    "full_text": "We present a four-fold symmetric metasurface absorber on a non-magnetic FR-4 substrate with total thickness of 1.0 mm, loss tangent 0.025, and unit-cell period of 10 mm, backed by a copper ground plane. Simulation results in CST using Floquet unit-cell boundary conditions claim absorption above 90% from 4.0 to 18.0 GHz, accounting for both co-polarized and cross-polarized reflection components R_xy."
+  },
+  {
+    "label": "flawed_mw_pec_pmc_grating_lobes",
+    "expected_flagged": true,
+    "expected_rules": ["SIM-002", "PHYS-002"],
+    "paper": {
+      "paper_id": "benchmark:pec_pmc_grating_mw",
+      "title": "Wide-Angle Asymmetric Cut-Wire Microwave Absorber Simulated with PEC/PMC Walls",
+      "authors": ["Synthetic Violation Case"],
+      "year": 2025,
+      "journal": "Synthetic Benchmark",
+      "band_hint": "microwave",
+      "source": "benchmark"
+    },
+    "full_text": "An asymmetric cut-wire microwave absorber with periodicity of 18 mm on a 2.0 mm FR-4 substrate (loss tangent 0.02) is simulated in CST using PEC and PMC boundary conditions. Simulation results claim absorption above 90% from 12.0 to 18.0 GHz with angular stability up to 60 degrees. Absorption is calculated as A(w) = 1 - |S11|^2."
+  },
+  {
+    "label": "valid_mw_landy_prl_2008",
+    "expected_flagged": false,
+    "expected_rules": [],
+    "paper": {
+      "paper_id": "10.1103/physrevlett.100.207402",
+      "doi": "10.1103/physrevlett.100.207402",
+      "title": "Perfect Metamaterial Absorber",
+      "authors": ["N. I. Landy", "S. Sajuyigbe", "J. J. Mock", "D. R. Smith", "W. J. Padilla"],
+      "year": 2008,
+      "journal": "Physical Review Letters",
+      "band_hint": "microwave",
+      "source": "benchmark"
+    },
+    "full_text": "Perfect Metamaterial Absorber. We present a narrowband four-fold symmetric microwave metamaterial absorber operating at a resonance frequency of 11.5 GHz on a lossy FR-4 substrate (loss tangent 0.025, thickness of 0.8 mm, period of 4.2 mm). Both co-polarized and cross-polarized reflections R_xy were verified in HFSS using Floquet unit-cell boundaries, and a fabricated prototype was measured using a vector network analyzer in an anechoic chamber, achieving 88% measured absorption."
+  },
+  {
+    "label": "valid_mw_amin_rashid_scirep_2022",
+    "expected_flagged": false,
+    "expected_rules": [],
+    "paper": {
+      "paper_id": "10.1038/s41598-022-24691-8",
+      "doi": "10.1038/s41598-022-24691-8",
+      "title": "Anti-reflecting metasurface for broadband polarization independent absorption at Ku band frequencies",
+      "authors": ["M. Amin", "A. Rashid", "O. Siddiqui"],
+      "year": 2022,
+      "journal": "Scientific Reports",
+      "band_hint": "microwave",
+      "source": "benchmark"
+    },
+    "full_text": "Anti-reflecting metasurface for broadband polarization independent absorption at Ku band frequencies. A four-fold symmetric resistive sheet loaded metasurface absorber on a lossy FR-4 substrate (thickness of 2.4 mm, loss tangent 0.025, periodicity of 10 mm) with copper ground plane thickness of 0.035 mm is simulated in CST using Floquet unit-cell boundaries. Both co-polarized and cross-polarized reflection components R_xy are included in A(w) = 1 - |R_yy|^2 - |R_xy|^2. Over 90% absorption is achieved from 12.0 to 18.0 GHz and verified with a fabricated prototype measured via VNA."
+  },
+  {
+    "label": "valid_mw_resistive_loaded_broadband",
+    "expected_flagged": false,
+    "expected_rules": [],
+    "paper": {
+      "paper_id": "benchmark:valid_resistor_absorber",
+      "title": "C4-Symmetric Lumped-Resistor Loaded Broadband Microwave Absorber",
+      "authors": ["Control Benchmark"],
+      "year": 2024,
+      "journal": "IEEE Access",
+      "band_hint": "microwave",
+      "source": "benchmark"
+    },
+    "full_text": "We present a four-fold symmetric microwave absorber loaded with lumped resistors on a 3.8 mm lossy FR-4 substrate (relative permittivity 4.3, loss tangent 0.025) with unit-cell period of 10 mm and copper ground plane thickness of 0.035 mm. Simulated in HFSS with unit-cell Floquet ports accounting for cross-polarization R_xy, the design achieves above 90% absorption from 5.0 to 16.0 GHz and is experimentally validated with a fabricated prototype in an anechoic chamber."
+  },
+  {
+    "label": "valid_thz_graphene_polyimide",
+    "expected_flagged": false,
+    "expected_rules": [],
+    "paper": {
+      "paper_id": "benchmark:valid_thz_graphene",
+      "title": "Broadband Polarization-Insensitive Terahertz Absorber Based on Four-Fold Symmetric Graphene Metasurface",
+      "authors": ["Control Benchmark"],
+      "year": 2024,
+      "journal": "Optics Express",
+      "band_hint": "terahertz",
+      "source": "benchmark"
+    },
+    "full_text": "A four-fold symmetric graphene resistive sheet terahertz absorber on a lossy polyimide substrate (thickness of 28 um, relative permittivity 3.5, loss tangent 0.03, periodicity of 40 um) backed by a gold ground plane thickness of 0.5 um is simulated in CST with Floquet unit-cell boundaries. Accounting for both co-polarized and cross-polarized reflection R_xy, more than 90% absorption is achieved from 1.2 to 2.8 THz."
+  }
+]
