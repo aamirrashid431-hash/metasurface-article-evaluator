@@ -34,6 +34,20 @@ Motivated by published technical Comment articles documenting recurring simulati
 
 ---
 
+## Phase 2 Architecture (Implemented)
+
+5. **Tier 4a — Fast Full-Wave Periodic Pre-Simulator (`meta_eval.simulator`)**
+   - **Spectral-Domain Rooftop Method of Moments (SD-MoM)** (`sd_mom.py`): Pure NumPy/SciPy full-wave periodic EFIE solver with overflow-safe multilayer dielectric Green's function and folded-FFT Toeplitz assembly.
+   - Computes the full $2 \times 2$ Jones reflection matrix $(R_{xx}, R_{xy}, R_{yx}, R_{yy})$, all higher-order propagating Floquet grating-lobe powers, co-only vs. true absorption ($A_{\text{co}}$ vs. $A_{\text{true}}$), Polarization Conversion Ratio ($\text{PCR}$), and $\pm 45^\circ$ $u$-$v$ orthogonal axis magnitude/phase decomposition ($|R_{uu}|, |R_{vv}|, \Delta\phi_{uv}$).
+   - Automated **substrate $\tan\delta$ sensitivity sweeps** and 4-panel Comment-style verification figures (`sweeps.py`).
+   - Built-in presets (`geometry.py`): `salisbury_screen` (analytical 100% absorption), `symmetric_patch` (zero cross-pol control), `diagonal_cutwire`, `zhou_2019_wrcm`, and `lu_2018_symmetry`.
+6. **Tier 4b — Commercial Solver Script Generators (`meta_eval.cad`)**
+   - **CST Studio Suite VBA (`.bas`)** (`cst_macro.py`): Auto-generates periodic Unit-Cell boundaries, dual-mode (or 10-mode grating-lobe) Floquet ports (`TE00` + `TM00`), Frequency Domain Solver setup, and parametric `tan_d` sweeps.
+   - **ANSYS HFSS PyAEDT (`.py`)** (`hfss_pyaedt.py`): Auto-generates Primary/Secondary lattice pairs, Floquet port setup, interpolating frequency sweep, and Touchstone export.
+   - **Phase 1 → Phase 2 Bridge** (`from_report.py`): Converts flagged `triage_report.json` candidates directly into editable `UnitCellSpec` + CST/HFSS verification bundles.
+
+---
+
 ## Quick Start
 
 ```bash
@@ -41,18 +55,23 @@ python3 -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev]"
 
-# 1. Run unit tests and benchmark validation (Lu et al. 2018, Zhou et al., valid controls)
+# 1. Run unit tests and Phase 1 benchmark validation
 pytest -v
 meta-eval benchmark
 
-# 2. Scan recent open-access microwave & THz metasurface absorber papers
-meta-eval scan --band both --from-year 2023 --max-per-band 10 --out runs/scan_latest
+# 2. Scan recent microwave & THz metasurface absorber papers
+meta-eval scan --band both --from-year 2024 --max-per-band 10 --check-comments --out runs/scan_latest
 
-# 3. Evaluate a specific DOI
+# 3. Evaluate a specific DOI or local PDF/XML paper
 meta-eval evaluate-doi 10.3390/sym10070293 --out runs/lu_2018
-
-# 4. Evaluate a local PDF / JATS XML / HTML paper
 meta-eval evaluate-file path/to/paper.pdf --out runs/local_paper
+
+# 4. Phase 2: Full-wave SD-MoM pre-simulation + tan_d sweep + CST/HFSS export
+meta-eval simulate --preset zhou_2019_wrcm --sweep-tand --export-cad --out runs/sim_zhou
+meta-eval simulate --preset lu_2018_symmetry --sweep-tand --export-cad --out runs/sim_lu2018
+
+# 5. Generate CST/HFSS verification bundles for all flagged papers in a Phase 1 scan
+meta-eval verify-report runs/scan_latest/triage_report.json --out runs/verify_bundles
 ```
 
 ---
@@ -60,5 +79,5 @@ meta-eval evaluate-file path/to/paper.pdf --out runs/local_paper
 ## Roadmap
 
 - **Phase 1 (Complete):** Literature Harvester + XML/PDF/Heuristic/Hybrid Extractor + Deterministic EM Physics Rule Engine + Benchmark Suite + HTML Triage Dashboard.
-- **Phase 2 (Next):** Automated fast pre-simulation via **RCWA** (`meent`/`torcwa`) + parameterized **CST VBA / HFSS PyAEDT** macro generator for `HIGH_PRIORITY` papers.
-- **Phase 3:** Scheduled weekly journal scans + human-in-the-loop Comment manuscript LaTeX template generator.
+- **Phase 2 (Complete):** Full-Wave Spectral-Domain Rooftop MoM Pre-Simulator + $\tan\delta$ Sweeps + Verification Figures + CST VBA & HFSS PyAEDT Generators.
+- **Phase 3 (Next):** Scheduled weekly journal scans + human-in-the-loop Comment manuscript LaTeX template generator.

@@ -189,5 +189,132 @@ def benchmark(benchmark_file: Path, out: Path) -> None:
     console.print(f"[green]Saved benchmark dashboard:[/green] {paths['html']}")
 
 
+def _load_unit_cell(preset: str | None, spec_file: Path | None):
+    import json
+
+    from meta_eval.simulator import UnitCellSpec, get_preset_unit_cell
+
+    if spec_file is not None:
+        return UnitCellSpec.model_validate(json.loads(spec_file.read_text(encoding="utf-8")))
+    if preset:
+        return get_preset_unit_cell(preset)
+    raise click.UsageError("Provide either --preset <name> or --spec <file.json>.")
+
+
+@main.command()
+@click.option("--preset", type=str, default=None, help="Built-in preset (e.g. zhou_2019_wrcm, lu_2018_symmetry, diagonal_cutwire, salisbury_screen, symmetric_patch).")
+@click.option("--spec", "spec_file", type=click.Path(exists=True, path_type=Path), default=None, help="Path to a UnitCellSpec JSON file.")
+@click.option("--grid", type=int, default=None, help="Override N x N rooftop grid resolution (auto-sized by default).")
+@click.option("--sweep-tand", is_flag=True, default=False, help="Run substrate tan_d sensitivity sweep (0, 0.01, 0.025, 0.05).")
+@click.option("--export-cad", is_flag=True, default=False, help="Also export CST VBA (.bas) and HFSS PyAEDT (.py) verification scripts.")
+@click.option("--out", type=click.Path(path_type=Path), default=Path("runs/simulation"), show_default=True)
+def simulate(
+    preset: str | None,
+    spec_file: Path | None,
+    grid: int | None,
+    sweep_tand: bool,
+    export_cad: bool,
+    out: Path,
+) -> None:
+    """Phase 2: Run full-wave Spectral-Domain Rooftop MoM verification & plot results."""
+    import json
+
+    from meta_eval.cad import generate_cst_vba, generate_hfss_pyaedt
+    from meta_eval.simulator import plot_verification_suite, run_loss_tangent_sweep, simulate_unit_cell
+
+    spec = _load_unit_cell(preset, spec_file)
+    console.print(
+        f"[bold]Running SD-MoM full-wave verification:[/bold] {spec.name} "
+        f"({spec.freq_start_ghz}–{spec.freq_stop_ghz} GHz, {spec.num_freqs} pts)"
+    )
+    sim = simulate_unit_cell(spec, nx=grid, ny=grid)
+
+    sweep_res = None
+    if sweep_tand:
+        console.print("[bold]Running substrate tan_d sensitivity sweep...[/bold]")
+        sweep_res = run_loss_tangent_sweep(spec, nx=grid, ny=grid)
+
+    out.mkdir(parents=True, exist_ok=True)
+    sim_json = out / f"{spec.name}_simulation.json"
+    sim_json.write_text(json.dumps(sim.model_dump(mode="json"), indent=2), encoding="utf-8")
+    plot_path = plot_verification_suite(spec, sim, out / f"{spec.name}_verification.png", tan_d_sweep=sweep_res)
+
+    console.print(f"[bold]Verdict:[/bold] {sim.verdict.value}")
+    console.print(
+        f"  Grid={sim.grid_nx}x{sim.grid_ny} | Max A_co={sim.max_a_co_only*100:.1f}% | "
+        f"Max A_true={sim.max_a_true*100:.1f}% | Max PCR={sim.max_pcr*100:.1f}% | "
+        f"Max Co-vs-True Gap={sim.max_absorption_gap*100:.1f}%"
+    )
+    console.print(f"  {sim.summary}")
+    console.print(f"[green]Saved:[/green] {sim_json} | {plot_path}")
+
+    if export_cad:
+        cst_path = out / f"{spec.name}_cst.bas"
+        hfss_path = out / f"{spec.name}_hfss.py"
+        cst_path.write_text(generate_cst_vba(spec), encoding="utf-8")
+        hfss_path.write_text(generate_hfss_pyaedt(spec), encoding="utf-8")
+        console.print(f"[green]Exported CAD scripts:[/green] {cst_path} | {hfss_path}")
+
+
+@main.command("export-cad")
+@click.option("--preset", type=str, default=None, help="Built-in preset name.")
+@click.option("--spec", "spec_file", type=click.Path(exists=True, path_type=Path), default=None, help="Path to UnitCellSpec JSON.")
+@click.option("--target", type=click.Choice(["both", "cst", "hfss"], case_sensitive=False), default="both", show_default=True)
+@click.option("--out", type=click.Path(path_type=Path), default=Path("runs/cad"), show_default=True)
+def export_cad_cmd(preset: str | None, spec_file: Path | None, target: str, out: Path) -> None:
+    """Export CST Studio Suite VBA (.bas) and/or ANSYS HFSS PyAEDT (.py) verification scripts."""
+    from meta_eval.cad import generate_cst_vba, generate_hfss_pyaedt
+
+    spec = _load_unit_cell(preset, spec_file)
+    out.mkdir(parents=True, exist_ok=True)
+    written: list[Path] = []
+    if target.lower() in ("both", "cst"):
+        p = out / f"{spec.name}_cst.bas"
+        p.write_text(generate_cst_vba(spec), encoding="utf-8")
+        written.append(p)
+    if target.lower() in ("both", "hfss"):
+        p = out / f"{spec.name}_hfss.py"
+        p.write_text(generate_hfss_pyaedt(spec), encoding="utf-8")
+        written.append(p)
+    console.print("[green]Generated verification scripts:[/green] " + " | ".join(str(p) for p in written))
+
+
+@main.command("verify-report")
+@click.argument("report_json", type=click.Path(exists=True, path_type=Path))
+@click.option(
+    "--min-tier",
+    type=click.Choice(["HIGH_PRIORITY", "REVIEW"], case_sensitive=False),
+    default="REVIEW",
+    show_default=True,
+    help="Lowest triage tier to generate verification bundles for.",
+)
+@click.option("--out", type=click.Path(path_type=Path), default=Path("runs/verify_bundles"), show_default=True)
+def verify_report_cmd(report_json: Path, min_tier: str, out: Path) -> None:
+    """Generate editable UnitCellSpec + CST/HFSS verification scripts for flagged Phase 1 papers."""
+    import json
+
+    from meta_eval.cad import generate_cst_vba, generate_hfss_pyaedt, unit_cell_stub_from_report
+
+    raw = json.loads(report_json.read_text(encoding="utf-8"))
+    reports = [EvaluationReport.model_validate(item) for item in raw]
+    allowed = {TriageTier.HIGH_PRIORITY} if min_tier.upper() == "HIGH_PRIORITY" else {TriageTier.HIGH_PRIORITY, TriageTier.REVIEW}
+
+    out.mkdir(parents=True, exist_ok=True)
+    count = 0
+    for rep in reports:
+        if rep.triage_tier not in allowed or rep.paper.has_existing_comment:
+            continue
+        stub = unit_cell_stub_from_report(rep)
+        bundle_dir = out / stub.name
+        bundle_dir.mkdir(parents=True, exist_ok=True)
+        (bundle_dir / "unit_cell_stub.json").write_text(
+            json.dumps(stub.model_dump(mode="json"), indent=2), encoding="utf-8"
+        )
+        (bundle_dir / f"{stub.name}_cst.bas").write_text(generate_cst_vba(stub), encoding="utf-8")
+        (bundle_dir / f"{stub.name}_hfss.py").write_text(generate_hfss_pyaedt(stub), encoding="utf-8")
+        count += 1
+    console.print(f"[green]Generated {count} CST/HFSS verification bundle(s) in {out}[/green]")
+
+
 if __name__ == "__main__":
     main()
