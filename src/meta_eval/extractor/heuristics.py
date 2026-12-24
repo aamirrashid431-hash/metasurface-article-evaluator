@@ -280,7 +280,7 @@ def _detect_dimensions(text: str, evidence: dict[str, str]) -> dict[str, float |
         dims["layer_count"] = 1
     elif re.search(r"\b(dual[- ]layer|double[- ]layer|two[- ]layer|bi[- ]layer)\b", tlow):
         dims["layer_count"] = 2
-    elif re.search(r"\b(multi[- ]layer|three[- ]layer|triple[- ]layer|stacked)\b", tlow):
+    elif re.search(r"\b(multi[- ]?layer|three[- ]layer|triple[- ]layer|stacked|three\s+dielectric\s+layers|3d|three[- ]dimensional)\b", tlow):
         dims["layer_count"] = 3
 
     return dims
@@ -376,9 +376,9 @@ def _detect_materials(text: str, evidence: dict[str, str]) -> dict[str, object]:
             evidence["substrate"] = _snippet(text, m.start(), m.end())
             break
 
-    # Permittivity er
+    # Permittivity er (require word boundary so "under 100" does not match)
     er_m = re.search(
-        r"(?:relative\s+permittivity|dielectric\s+constant|ε_?r|er)\s*(?:of|is|=|:)?\s*(\d+(?:\.\d+)?)",
+        r"\b(?:relative\s+permittivity|dielectric\s+constant|ε_?r|e_r)\s*(?:of|is|=|:)?\s*(\d+(?:\.\d+)?)\b",
         text,
         flags=re.IGNORECASE,
     )
@@ -431,11 +431,11 @@ def _detect_materials(text: str, evidence: dict[str, str]) -> dict[str, object]:
         out["metal_conductivity_s_m"] = float(sig_m.group(1)) * (10.0 ** int(sig_m.group(2)))
 
     # Lossy / resistive elements
-    if re.search(r"\b(lumped\s+resistor|chip\s+resistor|smd\s+resistor|resistor\w*\s+loaded|ohmic\s+resistor)\b", tlow):
+    if re.search(r"\b(?:lumped\s+|chip\s+|smd\s+|ohmic\s+)?resistors?\b", tlow):
         out["has_lumped_resistors"] = True
     if re.search(
-        r"\b(resistive\s+(?:sheet|film|ink|surface|patch)|indium\s+tin\s+oxide|\bito\b|graphene|"
-        r"vanadium\s+dioxide|\bvo2\b|water[- ]based|saline|carbon\s+ink|nickel[- ]chromium|nichrome|dirac\s+semimetal)\b",
+        r"\b(resistive\s+(?:sheet|film|ink|surface|patch|fss\w*|layer)|indium\s+tin\s+oxide|\bito\b|graphene|"
+        r"vanadium\s+dioxide|\bvo\s*2\b|water[- ]based|saline|carbon\s+ink|nickel[- ]chromium|nichrome|dirac\s+semimetal)\b",
         tlow,
     ):
         out["has_resistive_sheet"] = True
