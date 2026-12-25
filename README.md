@@ -48,6 +48,19 @@ Motivated by published technical Comment articles documenting recurring simulati
 
 ---
 
+## Phase 3 Architecture (Implemented)
+
+7. **Stage 5 — Human-in-the-Loop Comment Manuscript Drafter (`meta_eval.drafter`)**
+   - **Multi-Journal LaTeX Generator** (`latex.py`): Generates collegial, strictly technical Comment drafts (`comment_manuscript.tex`, `references.bib`, `cover_letter.txt`, `submission_checklist.md`) supporting `mdpi` (*Symmetry*, *Materials*, *Sensors*, *Photonics*), `ieee` (`IEEEtran`), `aip` (`revtex4-2`), and `generic` templates.
+   - Automatically embeds quantitative SD-MoM verification tables, 4-panel figures, full absorptivity/PCR/$u$-$v$/Rozanov equations, and canonical references.
+   - **Editorial Guardrails** (`editorial.py`): Blocks targets that already have a published Comment (unless `--force`), checks journal Comment windows, enforces collegial tone (flags accusatory terms), and emits a mandatory CST/HFSS pre-submission verification checklist.
+8. **Recurring Incremental Monitoring (`meta_eval.monitor` & GitHub Actions)**
+   - **Persistent Watchlist Store** (`state.py`): Deduplicates previously seen DOIs in `.meta_eval_state.json` and tracks workflow status (`NEW → SIMULATING → CONFIRMED → DRAFTED → PUBLISHED`).
+   - **Incremental Runner** (`runner.py`): Evaluates only newly published microwave & THz articles, auto-exports CST/HFSS verification stubs for new `HIGH_PRIORITY`/`REVIEW` finds, and writes weekly Markdown + HTML digests.
+   - **GitHub Actions Cron** (`.github/workflows/weekly-scan.yml`): Scheduled weekly Monday scan uploading digest and verification artifacts automatically.
+
+---
+
 ## Quick Start
 
 ```bash
@@ -55,7 +68,7 @@ python3 -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev]"
 
-# 1. Run unit tests and Phase 1 benchmark validation
+# 1. Run all tests and Phase 1 benchmark validation
 pytest -v
 meta-eval benchmark
 
@@ -70,8 +83,16 @@ meta-eval evaluate-file path/to/paper.pdf --out runs/local_paper
 meta-eval simulate --preset zhou_2019_wrcm --sweep-tand --export-cad --out runs/sim_zhou
 meta-eval simulate --preset lu_2018_symmetry --sweep-tand --export-cad --out runs/sim_lu2018
 
-# 5. Generate CST/HFSS verification bundles for all flagged papers in a Phase 1 scan
+# 5. Generate CST/HFSS verification bundles for flagged Phase 1 papers
 meta-eval verify-report runs/scan_latest/triage_report.json --out runs/verify_bundles
+
+# 6. Phase 3: Draft a Comment manuscript (LaTeX + BibTeX + Cover Letter + Checklist)
+meta-eval draft-comment --report runs/scan_latest/triage_report.json --index 0 --out runs/draft_01
+
+# 7. Phase 3: Run incremental weekly monitor & inspect watchlist
+meta-eval watch --band both --from-year 2025 --max-per-band 10 --out runs/watch_latest
+meta-eval watchlist
+meta-eval mark-status 10.1063/5.0221030 SIMULATING --notes "Re-simulating in CST"
 ```
 
 ---
@@ -80,4 +101,4 @@ meta-eval verify-report runs/scan_latest/triage_report.json --out runs/verify_bu
 
 - **Phase 1 (Complete):** Literature Harvester + XML/PDF/Heuristic/Hybrid Extractor + Deterministic EM Physics Rule Engine + Benchmark Suite + HTML Triage Dashboard.
 - **Phase 2 (Complete):** Full-Wave Spectral-Domain Rooftop MoM Pre-Simulator + $\tan\delta$ Sweeps + Verification Figures + CST VBA & HFSS PyAEDT Generators.
-- **Phase 3 (Next):** Scheduled weekly journal scans + human-in-the-loop Comment manuscript LaTeX template generator.
+- **Phase 3 (Complete):** Human-in-the-Loop Multi-Journal LaTeX Comment Drafter + Editorial Guardrails + Persistent Incremental Watchlist + GitHub Actions Weekly Cron Workflow.

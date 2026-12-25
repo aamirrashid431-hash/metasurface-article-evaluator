@@ -1,0 +1,68 @@
+name: Weekly Metasurface Article Scan
+
+on:
+  schedule:
+    # Runs every Monday at 06:00 UTC (11:00 AM PKT)
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+    inputs:
+      band:
+        description: "Frequency band (both, microwave, terahertz)"
+        required: false
+        default: "both"
+      from_year:
+        description: "Earliest publication year"
+        required: false
+        default: "2025"
+      max_per_band:
+        description: "Maximum articles per band"
+        required: false
+        default: "15"
+
+jobs:
+  weekly-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install metasurface-article-evaluator
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e .
+
+      - name: Restore previous watchlist cache
+        uses: actions/cache@v4
+        with:
+          path: .meta_eval_state.json
+          key: meta-eval-watchlist-${{ github.run_id }}
+          restore-keys: |
+            meta-eval-watchlist-
+
+      - name: Run incremental microwave & THz watch scan
+        env:
+          OPENALEX_API_KEY: ${{ secrets.OPENALEX_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          BAND="${{ github.event.inputs.band || 'both' }}"
+          FROM_YEAR="${{ github.event.inputs.from_year || '2025' }}"
+          MAX_PER_BAND="${{ github.event.inputs.max_per_band || '15' }}"
+          meta-eval watch \
+            --band "$BAND" \
+            --from-year "$FROM_YEAR" \
+            --max-per-band "$MAX_PER_BAND" \
+            --abstract-only \
+            --check-comments \
+            --out runs/weekly_digest
+
+      - name: Upload weekly triage digest & CST/HFSS verification bundles
+        uses: actions/upload-artifact@v4
+        with:
+          name: metasurface-weekly-digest-${{ github.run_number }}
+          path: runs/weekly_digest/
+          retention-days: 30

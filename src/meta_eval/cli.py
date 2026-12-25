@@ -316,5 +316,182 @@ def verify_report_cmd(report_json: Path, min_tier: str, out: Path) -> None:
     console.print(f"[green]Generated {count} CST/HFSS verification bundle(s) in {out}[/green]")
 
 
+@main.command("draft-comment")
+@click.option("--report", "report_json", type=click.Path(exists=True, path_type=Path), required=True, help="Path to Phase 1 triage_report.json.")
+@click.option("--doi", type=str, default=None, help="Select target paper by DOI (defaults to top-ranked paper in report).")
+@click.option("--index", type=int, default=0, show_default=True, help="0-based index into triage_report.json when --doi is omitted.")
+@click.option("--sim", "sim_json", type=click.Path(exists=True, path_type=Path), default=None, help="Optional Phase 2 simulation JSON to embed quantitative results.")
+@click.option("--figure", "figure_path", type=click.Path(exists=True, path_type=Path), default=None, help="Optional verification PNG/PDF figure to include in the LaTeX draft.")
+@click.option("--style", type=click.Choice(["auto", "mdpi", "ieee", "aip", "generic"], case_sensitive=False), default="auto", show_default=True)
+@click.option("--authors", type=str, default="Aamir Rashid", show_default=True)
+@click.option(
+    "--affiliation",
+    type=str,
+    default="Department of Electronics Engineering, University of Engineering and Technology (UET), Taxila, Pakistan",
+    show_default=True,
+)
+@click.option("--force", is_flag=True, default=False, help="Override editorial eligibility blockers (e.g. if already commented).")
+@click.option("--out", type=click.Path(path_type=Path), default=Path("runs/comment_draft"), show_default=True)
+def draft_comment_cmd(
+    report_json: Path,
+    doi: str | None,
+    index: int,
+    sim_json: Path | None,
+    figure_path: Path | None,
+    style: str,
+    authors: str,
+    affiliation: str,
+    force: bool,
+    out: Path,
+) -> None:
+    """Phase 3: Generate a collegial, journal-ready Comment manuscript (LaTeX + BibTeX + Cover Letter)."""
+    import json
+
+    from meta_eval.drafter import generate_comment_draft_bundle
+    from meta_eval.harvester.crossref import normalize_doi
+    from meta_eval.simulator import SimulationResult
+
+    raw = json.loads(report_json.read_text(encoding="utf-8"))
+    reports = [EvaluationReport.model_validate(item) for item in raw]
+    if not reports:
+        raise click.ClickException("Report JSON contains no articles.")
+
+    target: EvaluationReport | None = None
+    if doi:
+        norm = normalize_doi(doi) or doi.strip().lower()
+        target = next((r for r in reports if (r.paper.doi or "").lower() == norm or r.paper.paper_id.lower() == norm), None)
+        if target is None:
+            raise click.ClickException(f"DOI '{doi}' not found in {report_json}.")
+    else:
+        if not (0 <= index < len(reports)):
+            raise click.ClickException(f"Index {index} out of range (0..{len(reports)-1}).")
+        target = reports[index]
+
+    sim = (
+        SimulationResult.model_validate(json.loads(sim_json.read_text(encoding="utf-8")))
+        if sim_json is not None
+        else None
+    )
+
+    try:
+        bundle = generate_comment_draft_bundle(
+            target,
+            out,
+            sim=sim,
+            figure_path=figure_path,
+            style=None if style.lower() == "auto" else style.lower(),  # type: ignore[arg-type]
+            authors=authors,
+            affiliation=affiliation,
+            force=force,
+        )
+    except ValueError as exc:
+        raise click.ClickException(str(exc)) from exc
+
+    console.print(f"[green]Generated Comment draft package in {out}:[/green]")
+    console.print(f"  LaTeX:        {bundle.tex_path}")
+    console.print(f"  BibTeX:       {bundle.bib_path}")
+    console.print(f"  Cover Letter: {bundle.cover_letter_path}")
+    console.print(f"  Checklist:    {bundle.checklist_path}")
+    for w in bundle.editorial.warnings:
+        console.print(f"  [yellow]Warning:[/yellow] {w}")
+
+
+@main.command()
+@click.option("--band", type=click.Choice(["both", "microwave", "terahertz"], case_sensitive=False), default="both", show_default=True)
+@click.option("--source", type=click.Choice(["auto", "crossref", "openalex"], case_sensitive=False), default="auto", show_default=True)
+@click.option("--from-year", type=int, default=2025, show_default=True)
+@click.option("--to-year", type=int, default=None)
+@click.option("--max-per-band", type=int, default=10, show_default=True)
+@click.option("--fulltext/--abstract-only", default=False, show_default=True)
+@click.option("--check-comments/--no-check-comments", default=True, show_default=True)
+@click.option("--use-llm", is_flag=True, default=False)
+@click.option("--state", "state_path", type=click.Path(path_type=Path), default=Path(".meta_eval_state.json"), show_default=True)
+@click.option("--out", type=click.Path(path_type=Path), default=Path("runs/watch_latest"), show_default=True)
+@click.option("--mailto", type=str, default=None)
+def watch(
+    band: str,
+    source: str,
+    from_year: int,
+    to_year: int | None,
+    max_per_band: int,
+    fulltext: bool,
+    check_comments: bool,
+    use_llm: bool,
+    state_path: Path,
+    out: Path,
+    mailto: str | None,
+) -> None:
+    """Phase 3: Incremental recurring dual-band monitor (skips previously seen DOIs, emits digest + CAD stubs)."""
+    from meta_eval.monitor import run_incremental_watch
+
+    bands = (
+        [FrequencyBand.MICROWAVE, FrequencyBand.TERAHERTZ]
+        if band.lower() == "both"
+        else [FrequencyBand(band.lower())]
+    )
+    summary = run_incremental_watch(
+        bands=bands,
+        source=source.lower(),
+        from_year=from_year,
+        to_year=to_year,
+        max_per_band=max_per_band,
+        fetch_fulltext=fulltext,
+        check_comments=check_comments,
+        use_llm=use_llm,
+        state_path=state_path,
+        out_dir=out,
+        mailto=mailto,
+    )
+    console.print(
+        f"[bold]Watch Complete:[/bold] harvested={summary.total_harvested} | "
+        f"skipped_seen={summary.skipped_seen} | new={summary.new_evaluated} | "
+        f"HIGH_PRIORITY={summary.new_high_priority} | REVIEW={summary.new_review} | "
+        f"CAD bundles={summary.cad_bundles_generated}"
+    )
+    if summary.new_reports:
+        _print_summary_table(summary.new_reports)
+    console.print(
+        f"[green]Digest saved:[/green] {summary.digest_paths['markdown']} | {summary.digest_paths['html']}"
+    )
+
+
+@main.command("watchlist")
+@click.option("--state", "state_path", type=click.Path(path_type=Path), default=Path(".meta_eval_state.json"), show_default=True)
+@click.option("--min-tier", type=click.Choice(["HIGH_PRIORITY", "REVIEW", "LOW_RISK", "PASS"], case_sensitive=False), default="REVIEW", show_default=True)
+def watchlist_cmd(state_path: Path, min_tier: str) -> None:
+    """Display tracked candidate articles and their workflow status from the persistent watchlist."""
+    from meta_eval.monitor import WatchlistStore
+
+    store = WatchlistStore(state_path)
+    entries = store.list_entries(min_tier=TriageTier(min_tier.upper()))
+    table = Table(title=f"Tracked Metasurface Candidates ({len(entries)} shown)", show_lines=True)
+    table.add_column("Status", width=11)
+    table.add_column("Tier", width=14)
+    table.add_column("Score", justify="right", width=6)
+    table.add_column("Band", width=10)
+    table.add_column("DOI / ID", max_width=28)
+    table.add_column("Title", max_width=48)
+    for e in entries:
+        table.add_row(e.status.value, e.triage_tier.value, f"{e.total_score:.1f}", e.band, e.doi or e.paper_id, e.title[:80])
+    console.print(table)
+
+
+@main.command("mark-status")
+@click.argument("paper_id")
+@click.argument("status", type=click.Choice(["NEW", "SIMULATING", "CONFIRMED", "DRAFTED", "SKIPPED", "PUBLISHED"], case_sensitive=False))
+@click.option("--notes", type=str, default=None)
+@click.option("--state", "state_path", type=click.Path(path_type=Path), default=Path(".meta_eval_state.json"), show_default=True)
+def mark_status_cmd(paper_id: str, status: str, notes: str | None, state_path: Path) -> None:
+    """Update a candidate paper's status in the persistent watchlist."""
+    from meta_eval.monitor import WatchStatus, WatchlistStore
+
+    store = WatchlistStore(state_path)
+    try:
+        entry = store.update_status(paper_id, WatchStatus(status.upper()), notes=notes)
+    except KeyError as exc:
+        raise click.ClickException(str(exc)) from exc
+    console.print(f"[green]Updated:[/green] {entry.doi or entry.paper_id} -> {entry.status.value}")
+
+
 if __name__ == "__main__":
     main()
