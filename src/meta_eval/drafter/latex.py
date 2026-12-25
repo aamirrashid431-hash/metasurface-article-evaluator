@@ -49,7 +49,7 @@ def _tex_escape(text: str) -> str:
 def _first_author_surname(authors: list[str]) -> str:
     if not authors:
         return "Authors"
-    first = authors[0].strip()
+    first = re.sub(r"\s+et\s+al\.?$", "", authors[0].strip(), flags=re.IGNORECASE).strip()
     if "," in first:
         return first.split(",")[0].strip()
     parts = first.split()
