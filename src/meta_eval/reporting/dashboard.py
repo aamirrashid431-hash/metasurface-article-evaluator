@@ -154,6 +154,7 @@ function renderList() {{
             <div class="meta">${{esc(p.journal || 'Unknown Journal')}} · ${{esc(p.year || 'n.d.')}} ${{p.doi ? '· DOI: ' + esc(p.doi) : ''}} ${{p.has_existing_comment ? '· ⚠ Already Commented' : ''}}</div>
           </div>
           <div class="badges">
+            ${{p.wos_indexed && p.impact_factor ? `<span class="badge band-pill">${{esc(p.wos_edition)}} · IF ${{Number(p.impact_factor).toFixed(1)}}</span>` : (p.wos_edition ? `<span class="badge band-pill">${{esc(p.wos_edition)}}</span>` : '')}}
             <span class="badge band-pill">${{esc((d.band || p.band_hint || 'unknown').toUpperCase())}}</span>
             <span class="badge tier-${{esc(r.triage_tier)}}">${{esc(r.triage_tier)}} · ${{r.total_score.toFixed(1)}}</span>
           </div>

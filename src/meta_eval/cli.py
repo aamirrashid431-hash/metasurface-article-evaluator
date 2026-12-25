@@ -32,17 +32,25 @@ def _print_summary_table(reports: list[EvaluationReport]) -> None:
     table.add_column("Tier", width=14)
     table.add_column("Score", justify="right", width=6)
     table.add_column("Band", width=10)
+    table.add_column("WoS / JIF", width=12)
     table.add_column("Year", justify="right", width=5)
-    table.add_column("Title", max_width=52)
-    table.add_column("Triggered Rules", max_width=28)
+    table.add_column("Title", max_width=46)
+    table.add_column("Triggered Rules", max_width=24)
 
     for rep in reports:
         rules = ", ".join(sorted({f.rule_id for f in rep.findings})) or "—"
         tier_txt = f"[{TIER_STYLE[rep.triage_tier]}]{rep.triage_tier.value}[/{TIER_STYLE[rep.triage_tier]}]"
+        if rep.paper.wos_indexed and rep.paper.impact_factor is not None:
+            wos_txt = f"{rep.paper.wos_edition} {rep.paper.impact_factor:.1f}"
+        elif rep.paper.wos_edition:
+            wos_txt = rep.paper.wos_edition
+        else:
+            wos_txt = "—"
         table.add_row(
             tier_txt,
             f"{rep.total_score:.1f}",
             rep.design.band.value,
+            wos_txt,
             str(rep.paper.year or "—"),
             rep.paper.title[:90],
             rules,
@@ -75,6 +83,9 @@ def main() -> None:
 @click.option("--to-year", type=int, default=None, help="Latest publication year.")
 @click.option("--max-per-band", type=int, default=10, show_default=True, help="Max articles harvested per band.")
 @click.option("--oa-only/--all-access", default=True, show_default=True, help="Restrict to open-access articles (OpenAlex).")
+@click.option("--wos-only/--include-non-wos", default=True, show_default=True, help="Restrict to Web of Science (SCIE/ESCI) journals with official JIF.")
+@click.option("--scie-only", is_flag=True, default=False, help="Require SCIE only (exclude ESCI journals).")
+@click.option("--min-if", type=float, default=0.0, show_default=True, help="Minimum Clarivate Journal Impact Factor.")
 @click.option("--fulltext/--abstract-only", default=True, show_default=True, help="Fetch full-text XML/PDF/HTML.")
 @click.option("--check-comments", is_flag=True, default=False, help="Check for existing Comment articles.")
 @click.option("--use-llm", is_flag=True, default=False, help="Augment extraction with Gemini (requires GEMINI_API_KEY).")
@@ -87,6 +98,9 @@ def scan(
     to_year: int | None,
     max_per_band: int,
     oa_only: bool,
+    wos_only: bool,
+    scie_only: bool,
+    min_if: float,
     fulltext: bool,
     check_comments: bool,
     use_llm: bool,
@@ -101,7 +115,7 @@ def scan(
     )
     console.print(
         f"[bold]Scanning ({source})[/bold] for bands={[b.value for b in bands]} "
-        f"(from {from_year}, max {max_per_band}/band)..."
+        f"(from {from_year}, max {max_per_band}/band, wos_only={wos_only}, scie_only={scie_only})..."
     )
     reports = scan_and_evaluate(
         bands=bands,
@@ -113,6 +127,9 @@ def scan(
         fetch_fulltext=fulltext,
         check_comments=check_comments,
         use_llm=use_llm,
+        wos_only=wos_only,
+        scie_only=scie_only,
+        min_if=min_if,
         mailto=mailto,
     )
     _print_summary_table(reports)
@@ -402,6 +419,9 @@ def draft_comment_cmd(
 @click.option("--from-year", type=int, default=2025, show_default=True)
 @click.option("--to-year", type=int, default=None)
 @click.option("--max-per-band", type=int, default=10, show_default=True)
+@click.option("--wos-only/--include-non-wos", default=True, show_default=True, help="Restrict to Web of Science (SCIE/ESCI) journals with official JIF.")
+@click.option("--scie-only", is_flag=True, default=False, help="Require SCIE only (exclude ESCI journals).")
+@click.option("--min-if", type=float, default=0.0, show_default=True, help="Minimum Clarivate Journal Impact Factor.")
 @click.option("--fulltext/--abstract-only", default=False, show_default=True)
 @click.option("--check-comments/--no-check-comments", default=True, show_default=True)
 @click.option("--use-llm", is_flag=True, default=False)
@@ -414,6 +434,9 @@ def watch(
     from_year: int,
     to_year: int | None,
     max_per_band: int,
+    wos_only: bool,
+    scie_only: bool,
+    min_if: float,
     fulltext: bool,
     check_comments: bool,
     use_llm: bool,
@@ -438,6 +461,9 @@ def watch(
         fetch_fulltext=fulltext,
         check_comments=check_comments,
         use_llm=use_llm,
+        wos_only=wos_only,
+        scie_only=scie_only,
+        min_if=min_if,
         state_path=state_path,
         out_dir=out,
         mailto=mailto,

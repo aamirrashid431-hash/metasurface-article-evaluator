@@ -53,6 +53,9 @@ def parse_openalex_work(work: dict[str, Any], band_hint: FrequencyBand = Frequen
     primary_loc = work.get("primary_location") or {}
     source_obj = primary_loc.get("source") or {}
     journal = source_obj.get("display_name")
+    issns = [str(x).strip() for x in (source_obj.get("issn") or []) if x]
+    if source_obj.get("issn_l") and source_obj["issn_l"] not in issns:
+        issns.append(str(source_obj["issn_l"]).strip())
     publisher = source_obj.get("host_organization_name")
     landing_url = primary_loc.get("landing_page_url") or (f"https://doi.org/{doi}" if doi else oa_id)
 
@@ -65,6 +68,10 @@ def parse_openalex_work(work: dict[str, Any], band_hint: FrequencyBand = Frequen
     if inferred_band == FrequencyBand.UNKNOWN:
         inferred_band = band_hint
 
+    from meta_eval.wos_registry import lookup_wos_journal
+
+    wos_entry = lookup_wos_journal(journal, issns)
+
     return PaperRecord(
         paper_id=doi or short_id,
         doi=doi,
@@ -73,7 +80,11 @@ def parse_openalex_work(work: dict[str, Any], band_hint: FrequencyBand = Frequen
         year=work.get("publication_year"),
         publication_date=work.get("publication_date"),
         journal=journal,
+        issns=issns,
         publisher=publisher,
+        wos_indexed=bool(wos_entry and wos_entry.has_active_wos_if),
+        wos_edition=wos_entry.wos_edition if wos_entry else None,
+        impact_factor=wos_entry.impact_factor if wos_entry else None,
         abstract=abstract,
         url=landing_url,
         oa_pdf_url=oa_pdf_url,
@@ -149,12 +160,18 @@ class OpenAlexHarvester:
         limit: int = 20,
         sort: str = "publication_date:desc",
         exclude_comments: bool = True,
+        wos_only: bool = True,
+        scie_only: bool = False,
+        min_if: float = 0.0,
     ) -> list[PaperRecord]:
         """Run a single OpenAlex search query and return normalized PaperRecords."""
+        from meta_eval.wos_registry import meets_wos_criteria
+
+        per_page = min(max(limit * (4 if wos_only else 2), 20 if wos_only else 1), 100)
         params: dict[str, Any] = {
             "search": query,
             "filter": self._build_filters(from_year, to_year, open_access_only, journal_issn),
-            "per-page": min(max(limit, 1), 100),
+            "per-page": per_page,
             "sort": sort,
         }
         if self.mailto:
@@ -171,6 +188,10 @@ class OpenAlexHarvester:
             rec = parse_openalex_work(work, band_hint=band_hint)
             if exclude_comments and rec.is_comment_or_erratum:
                 continue
+            if wos_only and not meets_wos_criteria(
+                rec.journal, rec.issns, scie_only=scie_only, min_if=min_if
+            ):
+                continue
             papers.append(rec)
             if len(papers) >= limit:
                 break
@@ -181,7 +202,6 @@ class OpenAlexHarvester:
         if not paper.doi:
             return []
         try:
-            # First resolve the OpenAlex ID by DOI
             resp = self.client.get(f"{OPENALEX_WORKS_URL}/https://doi.org/{paper.doi}")
             if resp.status_code != 200:
                 return []
@@ -219,6 +239,9 @@ class OpenAlexHarvester:
         max_per_band: int = 25,
         check_comments: bool = False,
         custom_queries: list[str] | None = None,
+        wos_only: bool = True,
+        scie_only: bool = False,
+        min_if: float = 0.0,
     ) -> list[PaperRecord]:
         """Harvest deduplicated papers across microwave and/or THz bands."""
         seen: dict[str, PaperRecord] = {}
@@ -233,6 +256,9 @@ class OpenAlexHarvester:
                     to_year=to_year,
                     open_access_only=open_access_only,
                     limit=max_per_band,
+                    wos_only=wos_only,
+                    scie_only=scie_only,
+                    min_if=min_if,
                 ):
                     seen.setdefault(rec.paper_id, rec)
         else:
@@ -252,6 +278,9 @@ class OpenAlexHarvester:
                         to_year=to_year,
                         open_access_only=open_access_only,
                         limit=per_query,
+                        wos_only=wos_only,
+                        scie_only=scie_only,
+                        min_if=min_if,
                     )
                     for rec in results:
                         if rec.paper_id not in seen:

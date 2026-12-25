@@ -78,7 +78,11 @@ class PaperRecord(BaseModel):
     year: Optional[int] = None
     publication_date: Optional[str] = None
     journal: Optional[str] = None
+    issns: list[str] = Field(default_factory=list)
     publisher: Optional[str] = None
+    wos_indexed: bool = False
+    wos_edition: Optional[str] = None  # "SCIE" | "ESCI" | "DELISTED" | "ON_HOLD" | "NOT_INDEXED"
+    impact_factor: Optional[float] = None
     abstract: Optional[str] = None
     url: Optional[str] = None
     oa_pdf_url: Optional[str] = None

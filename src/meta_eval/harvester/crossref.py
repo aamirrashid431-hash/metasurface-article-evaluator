@@ -112,6 +112,7 @@ def _parse_crossref_item(
 
     container = msg.get("container-title") or []
     journal = container[0] if container else None
+    issns = [str(x).strip() for x in (msg.get("ISSN") or []) if x]
     publisher = msg.get("publisher")
     abstract = _strip_xml_tags(msg.get("abstract"))
     url = msg.get("URL") or (f"https://doi.org/{norm}" if norm else None)
@@ -134,6 +135,10 @@ def _parse_crossref_item(
     if inferred == FrequencyBand.UNKNOWN:
         inferred = band_hint
 
+    from meta_eval.wos_registry import lookup_wos_journal
+
+    wos_entry = lookup_wos_journal(journal, issns)
+
     return PaperRecord(
         paper_id=norm or title[:60],
         doi=norm,
@@ -142,7 +147,11 @@ def _parse_crossref_item(
         year=year,
         publication_date=pub_date,
         journal=journal,
+        issns=issns,
         publisher=publisher,
+        wos_indexed=bool(wos_entry and wos_entry.has_active_wos_if),
+        wos_edition=wos_entry.wos_edition if wos_entry else None,
+        impact_factor=wos_entry.impact_factor if wos_entry else None,
         abstract=abstract,
         url=url,
         oa_pdf_url=oa_pdf_url,
@@ -217,7 +226,12 @@ class CrossrefHarvester:
         has_abstract: bool = True,
         limit: int = 15,
         exclude_comments: bool = True,
+        wos_only: bool = True,
+        scie_only: bool = False,
+        min_if: float = 0.0,
     ) -> list[PaperRecord]:
+        from meta_eval.wos_registry import meets_wos_criteria
+
         filters = ["type:journal-article"]
         if from_year:
             filters.append(f"from-pub-date:{from_year}-01-01")
@@ -226,10 +240,12 @@ class CrossrefHarvester:
         if has_abstract:
             filters.append("has-abstract:true")
 
+        # Over-fetch rows when filtering to WoS journals so we still meet limit cleanly
+        row_mult = 5 if wos_only else 2
         params: dict[str, Any] = {
             "query": query.replace('"', ""),
             "filter": ",".join(filters),
-            "rows": min(max(limit * 2, 10), 100),
+            "rows": min(max(limit * row_mult, 25 if wos_only else 10), 100),
             "sort": "relevance",
         }
         if self.mailto:
@@ -243,6 +259,10 @@ class CrossrefHarvester:
         for item in items:
             rec = _parse_crossref_item(item, band_hint=band_hint)
             if exclude_comments and rec.is_comment_or_erratum:
+                continue
+            if wos_only and not meets_wos_criteria(
+                rec.journal, rec.issns, scie_only=scie_only, min_if=min_if
+            ):
                 continue
             papers.append(rec)
             if len(papers) >= limit:
@@ -285,6 +305,9 @@ class CrossrefHarvester:
         to_year: int | None = None,
         max_per_band: int = 15,
         check_comments: bool = False,
+        wos_only: bool = True,
+        scie_only: bool = False,
+        min_if: float = 0.0,
     ) -> list[PaperRecord]:
         from meta_eval.config import BAND_QUERIES
 
@@ -304,6 +327,9 @@ class CrossrefHarvester:
                     from_year=from_year,
                     to_year=to_year,
                     limit=per_query,
+                    wos_only=wos_only,
+                    scie_only=scie_only,
+                    min_if=min_if,
                 ):
                     if rec.paper_id not in seen:
                         seen[rec.paper_id] = rec

@@ -56,6 +56,7 @@ jobs:
             --band "$BAND" \
             --from-year "$FROM_YEAR" \
             --max-per-band "$MAX_PER_BAND" \
+            --wos-only \
             --abstract-only \
             --check-comments \
             --out runs/weekly_digest

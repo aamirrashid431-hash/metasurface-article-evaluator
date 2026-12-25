@@ -97,6 +97,9 @@ def scan_and_evaluate(
     fetch_fulltext: bool = True,
     check_comments: bool = False,
     use_llm: bool = False,
+    wos_only: bool = True,
+    scie_only: bool = False,
+    min_if: float = 0.0,
     cache_dir: Path | None = Path(".meta_eval_cache"),
     mailto: str | None = None,
 ) -> list[EvaluationReport]:
@@ -119,6 +122,9 @@ def scan_and_evaluate(
                     open_access_only=open_access_only,
                     max_per_band=max_per_band,
                     check_comments=check_comments,
+                    wos_only=wos_only,
+                    scie_only=scie_only,
+                    min_if=min_if,
                 )
         except httpx.HTTPError:
             if source == "openalex":
@@ -133,6 +139,9 @@ def scan_and_evaluate(
                 to_year=to_year,
                 max_per_band=max_per_band,
                 check_comments=check_comments,
+                wos_only=wos_only,
+                scie_only=scie_only,
+                min_if=min_if,
             )
 
     reports: list[EvaluationReport] = []

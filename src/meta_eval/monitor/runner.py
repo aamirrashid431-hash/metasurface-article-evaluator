@@ -38,6 +38,9 @@ def run_incremental_watch(
     fetch_fulltext: bool = False,
     check_comments: bool = True,
     use_llm: bool = False,
+    wos_only: bool = True,
+    scie_only: bool = False,
+    min_if: float = 0.0,
     state_path: Path = Path(".meta_eval_state.json"),
     out_dir: Path = Path("runs/watch_latest"),
     export_cad_for_flagged: bool = True,
@@ -65,6 +68,9 @@ def run_incremental_watch(
                         open_access_only=True,
                         max_per_band=max_per_band,
                         check_comments=False,
+                        wos_only=wos_only,
+                        scie_only=scie_only,
+                        min_if=min_if,
                     )
             except httpx.HTTPError:
                 if source == "openalex":
@@ -78,6 +84,9 @@ def run_incremental_watch(
                     to_year=to_year,
                     max_per_band=max_per_band,
                     check_comments=False,
+                    wos_only=wos_only,
+                    scie_only=scie_only,
+                    min_if=min_if,
                 )
 
         total_harvested = len(papers)

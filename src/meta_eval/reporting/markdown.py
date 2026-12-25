@@ -39,20 +39,26 @@ def render_markdown_report(reports: list[EvaluationReport], title: str = "Metasu
         "",
         "## Triage Leaderboard",
         "",
-        "| Rank | Tier | Score | Band | Year | Journal | Title | Triggered Rules |",
-        "|---:|---|---:|---|---:|---|---|---|",
+        "| Rank | Tier | Score | Band | Year | Journal | WoS / JIF | Title | Triggered Rules |",
+        "|---:|---|---:|---|---:|---|---|---|---|",
     ]
 
     for idx, rep in enumerate(sorted_reports, start=1):
         rules = ", ".join(sorted({f.rule_id for f in rep.findings})) or "None"
         t_clean = rep.paper.title.replace("|", "\\|")
         j_clean = (rep.paper.journal or "—").replace("|", "\\|")
+        if rep.paper.wos_indexed and rep.paper.impact_factor is not None:
+            wos_cell = f"{rep.paper.wos_edition} · IF {rep.paper.impact_factor:.1f}"
+        elif rep.paper.wos_edition:
+            wos_cell = rep.paper.wos_edition
+        else:
+            wos_cell = "—"
         url = rep.paper.url or (f"https://doi.org/{rep.paper.doi}" if rep.paper.doi else "")
         title_md = f"[{t_clean}]({url})" if url else t_clean
         comment_tag = " *(already commented)*" if rep.paper.has_existing_comment else ""
         lines.append(
             f"| {idx} | **{rep.triage_tier.value}** | {rep.total_score:.1f} | "
-            f"{_fmt_band(rep)} | {rep.paper.year or '—'} | {j_clean} | {title_md}{comment_tag} | `{rules}` |"
+            f"{_fmt_band(rep)} | {rep.paper.year or '—'} | {j_clean} | {wos_cell} | {title_md}{comment_tag} | `{rules}` |"
         )
 
     lines.extend(["", "## Detailed Audit Sheets", ""])
@@ -68,6 +74,10 @@ def render_markdown_report(reports: list[EvaluationReport], title: str = "Metasu
             meta_bits.append(f"**DOI:** https://doi.org/{p.doi}")
         if p.journal:
             meta_bits.append(f"**Journal:** {p.journal} ({p.year or 'n.d.'})")
+        if p.wos_indexed and p.impact_factor is not None:
+            meta_bits.append(f"**WoS:** {p.wos_edition} (IF {p.impact_factor:.1f})")
+        elif p.wos_edition:
+            meta_bits.append(f"**WoS:** {p.wos_edition}")
         if p.journal_policy:
             win = (
                 f"{p.journal_policy.comment_window_months} mo window"
