@@ -58,6 +58,7 @@ class SimulationResult(BaseModel):
     spec_name: str
     grid_nx: int
     grid_ny: int
+    solver_backend: str = "builtin_rooftop"
     points: list[FrequencyPointResult] = Field(default_factory=list)
     max_a_co_only: float = 0.0
     max_a_true: float = 0.0
@@ -453,8 +454,34 @@ def simulate_unit_cell(
     nx: int | None = None,
     ny: int | None = None,
     harmonics_mult: int = 2,
+    backend: str = "auto",
 ) -> SimulationResult:
-    """Run full-wave SD-MoM frequency sweep and emit an automated discrepancy verdict."""
+    """Run full-wave periodic EM frequency sweep and emit an automated discrepancy verdict.
+
+    backend:
+      - "auto": uses high-fidelity Conformal Periodic RWG EFIE-MoM (`metasurface-sim`)
+        when installed (unless explicit rooftop nx/ny grid override is requested), falling
+        back seamlessly to the built-in rooftop SD-MoM solver.
+      - "metasurface_sim": forces Conformal Periodic RWG EFIE-MoM via `metasurface-sim`.
+      - "builtin": forces the built-in rectangular-grid rooftop SD-MoM solver.
+    """
+    b_key = backend.strip().lower()
+    if b_key not in ("auto", "metasurface_sim", "builtin"):
+        raise ValueError(f"Unknown backend {backend!r}. Expected 'auto', 'metasurface_sim', or 'builtin'.")
+
+    if b_key == "metasurface_sim" or (b_key == "auto" and nx is None and ny is None):
+        from meta_eval.simulator.metasurface_sim_backend import (
+            HAS_METASURFACE_SIM,
+            simulate_with_metasurface_sim,
+        )
+
+        if HAS_METASURFACE_SIM:
+            return simulate_with_metasurface_sim(spec)
+        if b_key == "metasurface_sim":
+            raise ImportError(
+                "backend='metasurface_sim' requested, but metasurface-sim is not installed in this environment."
+            )
+
     auto_nx, auto_ny = auto_grid_resolution(spec)
     grid_nx = nx if nx is not None else auto_nx
     grid_ny = ny if ny is not None else auto_ny

@@ -19,6 +19,7 @@ def run_loss_tangent_sweep(
     *,
     nx: int | None = None,
     ny: int | None = None,
+    backend: str = "auto",
 ) -> dict[float, SimulationResult]:
     """Re-simulate the unit cell across multiple substrate tan_d values (as in Ullah & Rashid 2024 Fig. 6)."""
     results: dict[float, SimulationResult] = {}
@@ -27,7 +28,7 @@ def run_loss_tangent_sweep(
         for layer in mod.layers:
             layer.tan_d = float(td)
         mod.name = f"{spec.name}_tand_{td:.3f}"
-        results[float(td)] = simulate_unit_cell(mod, nx=nx, ny=ny)
+        results[float(td)] = simulate_unit_cell(mod, nx=nx, ny=ny, backend=backend)
     return results
 
 
@@ -61,7 +62,7 @@ def plot_verification_suite(
 
     fig, axes = plt.subplots(2, 2, figsize=(13, 9), dpi=150)
     fig.suptitle(
-        f"Full-Wave SD-MoM Verification: {spec.name} [{sim.verdict.value}]",
+        f"Full-Wave EM Verification ({sim.solver_backend}): {spec.name} [{sim.verdict.value}]",
         fontsize=13,
         fontweight="bold",
     )
@@ -123,14 +124,21 @@ def plot_verification_suite(
         ax.grid(True, alpha=0.3)
         ax.legend(fontsize=8.5)
     else:
-        mask = rasterize_unit_cell(spec, nx=sim.grid_nx, ny=sim.grid_ny)
+        vis_n = 64 if sim.solver_backend != "builtin_rooftop" else sim.grid_nx
+        vis_ny = 64 if sim.solver_backend != "builtin_rooftop" else sim.grid_ny
+        mask = rasterize_unit_cell(spec, nx=vis_n, ny=vis_ny)
         ax.imshow(
             mask.T,
             origin="lower",
             cmap="copper",
             extent=[-spec.period_x_mm / 2, spec.period_x_mm / 2, -spec.period_y_mm / 2, spec.period_y_mm / 2],
         )
-        ax.set_title(f"(d) Rasterized Unit Cell ({sim.grid_nx}x{sim.grid_ny})")
+        title_str = (
+            f"(d) Unit Cell ({sim.grid_nx} tris / {sim.grid_ny} RWG edges)"
+            if sim.solver_backend != "builtin_rooftop"
+            else f"(d) Rasterized Unit Cell ({sim.grid_nx}x{sim.grid_ny})"
+        )
+        ax.set_title(title_str)
         ax.set_xlabel("x (mm)")
         ax.set_ylabel("y (mm)")
 

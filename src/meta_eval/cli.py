@@ -221,19 +221,27 @@ def _load_unit_cell(preset: str | None, spec_file: Path | None):
 @main.command()
 @click.option("--preset", type=str, default=None, help="Built-in preset (e.g. zhou_2019_wrcm, lu_2018_symmetry, diagonal_cutwire, salisbury_screen, symmetric_patch).")
 @click.option("--spec", "spec_file", type=click.Path(exists=True, path_type=Path), default=None, help="Path to a UnitCellSpec JSON file.")
-@click.option("--grid", type=int, default=None, help="Override N x N rooftop grid resolution (auto-sized by default).")
+@click.option(
+    "--backend",
+    type=click.Choice(["auto", "metasurface_sim", "builtin"], case_sensitive=False),
+    default="auto",
+    show_default=True,
+    help="EM solver backend ('auto' uses conformal metasurface-sim RWG EFIE-MoM when installed).",
+)
+@click.option("--grid", type=int, default=None, help="Override N x N rooftop grid resolution (builtin backend only).")
 @click.option("--sweep-tand", is_flag=True, default=False, help="Run substrate tan_d sensitivity sweep (0, 0.01, 0.025, 0.05).")
 @click.option("--export-cad", is_flag=True, default=False, help="Also export CST VBA (.bas) and HFSS PyAEDT (.py) verification scripts.")
 @click.option("--out", type=click.Path(path_type=Path), default=Path("runs/simulation"), show_default=True)
 def simulate(
     preset: str | None,
     spec_file: Path | None,
+    backend: str,
     grid: int | None,
     sweep_tand: bool,
     export_cad: bool,
     out: Path,
 ) -> None:
-    """Phase 2: Run full-wave Spectral-Domain Rooftop MoM verification & plot results."""
+    """Phase 2: Run full-wave EM verification & plot results (Conformal RWG EFIE-MoM or builtin rooftop SD-MoM)."""
     import json
 
     from meta_eval.cad import generate_cst_vba, generate_hfss_pyaedt
@@ -241,22 +249,22 @@ def simulate(
 
     spec = _load_unit_cell(preset, spec_file)
     console.print(
-        f"[bold]Running SD-MoM full-wave verification:[/bold] {spec.name} "
+        f"[bold]Running full-wave verification ({backend}):[/bold] {spec.name} "
         f"({spec.freq_start_ghz}–{spec.freq_stop_ghz} GHz, {spec.num_freqs} pts)"
     )
-    sim = simulate_unit_cell(spec, nx=grid, ny=grid)
+    sim = simulate_unit_cell(spec, nx=grid, ny=grid, backend=backend.lower())
 
     sweep_res = None
     if sweep_tand:
         console.print("[bold]Running substrate tan_d sensitivity sweep...[/bold]")
-        sweep_res = run_loss_tangent_sweep(spec, nx=grid, ny=grid)
+        sweep_res = run_loss_tangent_sweep(spec, nx=grid, ny=grid, backend=backend.lower())
 
     out.mkdir(parents=True, exist_ok=True)
     sim_json = out / f"{spec.name}_simulation.json"
     sim_json.write_text(json.dumps(sim.model_dump(mode="json"), indent=2), encoding="utf-8")
     plot_path = plot_verification_suite(spec, sim, out / f"{spec.name}_verification.png", tan_d_sweep=sweep_res)
 
-    console.print(f"[bold]Verdict:[/bold] {sim.verdict.value}")
+    console.print(f"[bold]Backend:[/bold] {sim.solver_backend} | [bold]Verdict:[/bold] {sim.verdict.value}")
     console.print(
         f"  Grid={sim.grid_nx}x{sim.grid_ny} | Max A_co={sim.max_a_co_only*100:.1f}% | "
         f"Max A_true={sim.max_a_true*100:.1f}% | Max PCR={sim.max_pcr*100:.1f}% | "
